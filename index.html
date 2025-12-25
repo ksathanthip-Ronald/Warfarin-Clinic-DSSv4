@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏥 Warfarin Clinic DSS v4.0</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Loading Screen */
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 99999;
+            font-family: 'Segoe UI', 'Kanit', sans-serif;
+        }
+        
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #1a237e;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Alert Message */
+        #alert {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            max-width: 500px;
+            display: none;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid transparent;
+            font-family: 'Segoe UI', 'Kanit', sans-serif;
+        }
+        
+        .alert-success {
+            background-color: #d4edda;
+            border-color: #c3e6cb;
+            color: #155724;
+        }
+        
+        .alert-danger {
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+            color: #721c24;
+        }
+        
+        .alert-warning {
+            background-color: #fff3cd;
+            border-color: #ffeaa7;
+            color: #856404;
+        }
+        
+        .alert-info {
+            background-color: #d1ecf1;
+            border-color: #bee5eb;
+            color: #0c5460;
+        }
+        
+        /* Login Modal */
+        #loginModal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 99999;
+            font-family: 'Segoe UI', 'Kanit', sans-serif;
+        }
+        
+        /* Main App Styles (จะถูกโหลดจาก style.css) */
+    </style>
+</head>
+
+<body>
+    <!-- Login Modal -->
+    <div id="loginModal">
+        <div style="
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+        ">
+            <div style="margin-bottom: 30px;">
+                <div style="font-size: 3rem; color: #1a237e; margin-bottom: 10px;">
+                    <i class="fas fa-heartbeat"></i>
+                </div>
+                <h2 style="color: #1a237e; margin-bottom: 10px;">
+                    Warfarin Clinic DSS
+                </h2>
+                <div style="color: #666; font-size: 0.9rem;">
+                    v4.0 - ระบบสนับสนุนการตัดสินใจ
+                </div>
+            </div>
+
+            <div id="loginForm">
+                <div class="form-group" style="margin-bottom: 20px;">
+                    <label style="display: block; text-align: left; margin-bottom: 8px; color: #333; font-weight: 500;">
+                        <i class="fas fa-user"></i> ชื่อผู้ใช้
+                    </label>
+                    <input type="text" id="loginUsername" 
+                           style="width: 100%; padding: 14px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 1rem;"
+                           placeholder="กรอกชื่อผู้ใช้">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 25px;">
+                    <label style="display: block; text-align: left; margin-bottom: 8px; color: #333; font-weight: 500;">
+                        <i class="fas fa-lock"></i> รหัสผ่าน
+                    </label>
+                    <input type="password" id="loginPassword" 
+                           style="width: 100%; padding: 14px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 1rem;"
+                           placeholder="กรอกรหัสผ่าน">
+                </div>
+
+                <div style="margin-bottom: 20px;">
+                    <select id="loginRole" style="width: 100%; padding: 14px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 1rem;">
+                        <option value="pharmacist">เภสัชกรคลินิก</option>
+                        <option value="doctor">แพทย์ผู้สั่งการรักษา</option>
+                        <option value="nurse">พยาบาล</option>
+                        <option value="admin">ผู้ดูแลระบบ</option>
+                    </select>
+                </div>
+
+                <button onclick="login()" 
+                        style="width: 100%; padding: 16px; background: linear-gradient(to right, #1a237e, #1565c0); 
+                               color: white; border: none; border-radius: 8px; font-size: 1rem; 
+                               font-weight: bold; cursor: pointer; margin-bottom: 20px;">
+                    <i class="fas fa-sign-in-alt"></i> เข้าสู่ระบบ
+                </button>
+
+                <div style="font-size: 0.85rem; color: #666; margin-top: 20px; padding-top: 20px; border-top: 1px solid #eee;">
+                    <div style="margin-bottom: 10px;">
+                        <strong>ผู้ใช้ทดสอบ:</strong>
+                    </div>
+                    <div style="text-align: left; background: #f9f9f9; padding: 10px; border-radius: 5px; font-family: monospace;">
+                        <div>เภสัชกร: pharmacist / warfarin123</div>
+                        <div>แพทย์: doctor / warfarin456</div>
+                        <div>พยาบาล: nurse / warfarin789</div>
+                        <div>แอดมิน: admin / admin123</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="loginError" style="
+                display: none;
+                background: #f8d7da;
+                color: #721c24;
+                padding: 12px;
+                border-radius: 5px;
+                margin-top: 20px;
+                text-align: left;
+                font-size: 0.9rem;
+            ">
+                <i class="fas fa-exclamation-triangle"></i> 
+                <span id="errorMessage"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Screen -->
+    <div id="loading">
+        <div class="spinner"></div>
+        <div style="margin-top: 20px; font-weight: bold; font-size: 1.3rem; color: #1a237e;">
+            กำลังเริ่มต้นระบบ...
+        </div>
+        <div style="margin-top: 15px; color: #666; text-align: center;">
+            <div>🏥 Warfarin Clinic Decision Support System</div>
+            <div style="font-size: 0.9rem; margin-top: 5px;">v4.0 - ตามแนวทาง AHA และสมาคมโรคทรวงอกแห่งประเทศไทย</div>
+        </div>
+    </div>
+    
+    <!-- Alert Message -->
+    <div id="alert" class="alert" style="position: fixed; top: 20px; right: 20px; z-index: 1000; max-width: 500px; display: none;"></div>
+    
+    <!-- Main Container -->
+    <div class="container" id="mainContainer" style="display: none;">
+        <!-- Header -->
+        <div class="header">
+            <div class="version-badge">
+                <i class="fas fa-stethoscope"></i> v4.0 - DSS MODE
+            </div>
+            
+            <!-- ปุ่ม logout -->
+            <button id="logoutBtn" class="btn btn-sm btn-danger" 
+                    style="position: absolute; top: 20px; right: 20px;"
+                    onclick="loginSystem.logout()">
+                <i class="fas fa-sign-out-alt"></i> ออกจากระบบ
+            </button>
+            
+            <!-- ข้อมูลผู้ใช้ -->
+            <div id="userInfoDisplay" style="position: absolute; top: 25px; right: 150px; color: white; font-size: 0.9rem;"></div>
+            
+            <h1>
+                <i class="fas fa-heartbeat"></i>
+                Warfarin Clinic Decision Support System
+            </h1>
+            <div class="header-subtitle">
+                ระบบสนับสนุนการตัดสินใจคลินิก Warfarin - ครบถ้วนตามแนวทาง AHA/ACC และสมาคมแพทย์โรคหัวใจแห่งประเทศไทย 
+            </div>
+            <div style="margin-top: 15px; font-size: 0.95rem; background: rgba(255,255,255,0.2); padding: 8px 20px; border-radius: 20px; display: inline-block;">
+                <i class="fas fa-shield-alt"></i> ระบบประเมินความเสี่ยง CHA₂DS₂-VASc & HAS-BLED |
+                <i class="fas fa-capsules"></i> ปรับยาโดยอัลกอริทึมตามแนวทาง |
+                <i class="fas fa-print"></i> พิมพ์เอกสารคลินิกครบถ้วน
+            </div>
+        </div>
+        
+        <!-- Main Layout -->
+        <div class="main-layout">
+            <!-- Sidebar -->
+            <div class="sidebar">
+                <div class="sidebar-section">
+                    <div class="section-title">
+                        <i class="fas fa-search"></i> ค้นหาผู้ป่วย
+                    </div>
+                    <input type="text" id="searchInput" class="form-control" placeholder="ค้นหาด้วย HN หรือชื่อ..." style="margin-bottom: 20px;">
+                    
+                    <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                        <button class="btn btn-primary" onclick="app.filterPatients('all')" style="flex: 1;">
+                            <i class="fas fa-users"></i> ทั้งหมด
+                        </button>
+                        <button class="btn btn-warning" onclick="app.filterPatients('unstable')" style="flex: 1;">
+                            <i class="fas fa-exclamation-triangle"></i> INR นอกเกณฑ์
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="sidebar-section">
+                    <div class="section-title">
+                        <i class="fas fa-list"></i> รายการผู้ป่วย
+                    </div>
+                    <div id="patientsList" style="max-height: 400px; overflow-y: auto; margin-bottom: 20px;">
+                        <!-- จะถูกเติมโดย JavaScript -->
+                        <div style="text-align: center; padding: 40px; color: #666;">
+                            <i class="fas fa-user-plus" style="font-size: 2rem; margin-bottom: 15px; color: #ccc;"></i><br>
+                            ยังไม่มีข้อมูลผู้ป่วย<br>
+                            <button onclick="app.addNewPatient()" class="btn btn-success" style="margin-top: 15px;">
+                                <i class="fas fa-plus"></i> เพิ่มผู้ป่วยแรก
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="sidebar-section">
+                    <div style="display: flex; flex-direction: column; gap: 10px;">
+                        <button class="btn btn-success" onclick="app.addNewPatient()">
+                            <i class="fas fa-user-plus"></i> เพิ่มผู้ป่วยใหม่
+                        </button>
+                        <button class="btn btn-info" onclick="app.exportData()">
+                            <i class="fas fa-download"></i> Export ข้อมูล
+                        </button>
+                        <button class="btn btn-warning" onclick="app.backupData()">
+                            <i class="fas fa-database"></i> สำรองข้อมูล
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Quick Stats -->
+                <div class="sidebar-section">
+                    <div class="section-title">
+                        <i class="fas fa-chart-bar"></i> สถิติคลินิก
+                    </div>
+                    <div class="quick-stats" id="quickStats">
+                        <div class="stat-item">
+                            <div class="stat-label">ผู้ป่วยทั้งหมด</div>
+                            <div class="stat-value" id="totalPatients">0</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-label">INR ในเกณฑ์</div>
+                            <div class="stat-value" id="inRangePercent">0%</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-label">นัดวันนี้</div>
+                            <div class="stat-value" id="todayVisits">0</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-label">สถานะระบบ</div>
+                            <div class="stat-value" style="color: #2e7d32;">✅</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Main Content -->
+            <div class="main-content">
+                <!-- Tabs Navigation -->
+                <div class="tabs">
+                    <button class="tab-btn active" onclick="app.switchTab('patientForm')" data-tab="patientForm">
+                        <i class="fas fa-edit"></i> ข้อมูลผู้ป่วย
+                    </button>
+                    <button class="tab-btn" onclick="app.switchTab('riskAssessment')" data-tab="riskAssessment">
+                        <i class="fas fa-clipboard-check"></i> ประเมินความเสี่ยง
+                    </button>
+                    <button class="tab-btn" onclick="app.switchTab('medication')" data-tab="medication">
+                        <i class="fas fa-capsules"></i> การจ่ายยา
+                    </button>
+                    <button class="tab-btn" onclick="app.switchTab('visitHistory')" data-tab="visitHistory">
+                        <i class="fas fa-history"></i> ประวัติการ Visit
+                    </button>
+                    <button class="tab-btn" onclick="app.switchTab('tools')" data-tab="tools">
+                        <i class="fas fa-tools"></i> เครื่องมือ
+                    </button>
+                </div>
+                
+                <!-- Patient Form Tab -->
+                <div id="patientForm" class="tab-content active">
+                    <div class="form-card">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+                            <h3 class="card-title">
+                                <i class="fas fa-user-edit"></i> บันทึกข้อมูลผู้ป่วย
+                            </h3>
+                            <div style="display: flex; gap: 15px;">
+                                <button class="btn btn-danger" onclick="app.deletePatient()" id="deleteBtn" style="display: none;">
+                                    <i class="fas fa-trash"></i> ลบผู้ป่วย
+                                </button>
+                                <button class="btn btn-warning" onclick="app.printPatientSummary()">
+                                    <i class="fas fa-print"></i> พิมพ์สรุป
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- ข้อมูลพื้นฐาน -->
+                        <div class="form-section">
+                            <h4 style="color: #1a237e; margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+                                <i class="fas fa-id-card"></i> ข้อมูลพื้นฐาน
+                            </h4>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label class="required">HN</label>
+                                    <input type="text" id="patientHN" class="form-control" placeholder="เช่น 123456" required>
+                                </div>
+                                <div class="form-group">
+                                    <label class="required">ชื่อ-สกุล</label>
+                                    <input type="text" id="patientName" class="form-control" placeholder="เช่น สมชาย ใจดี" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>อายุ (ปี)</label>
+                                    <input type="number" id="patientAge" class="form-control" placeholder="อายุ" min="0" max="120">
+                                </div>
+                                <div class="form-group">
+                                    <label>น้ำหนัก (กก.)</label>
+                                    <input type="number" id="patientWeight" class="form-control" placeholder="น้ำหนัก" step="0.1" min="0">
+                                </div>
+                                <div class="form-group">
+                                    <label class="required">โรคประจำตัว</label>
+                                    <select id="primaryDisease" class="form-control" required>
+                                        <option value="">-- เลือกโรค --</option>
+                                        <option value="AF">AF (Atrial Fibrillation)</option>
+                                        <option value="DVT/PE">DVT/PE (Venous Thromboembolism)</option>
+                                        <option value="MVR">Mechanical Mitral Valve</option>
+                                        <option value="AVR">Mechanical Aortic Valve</option>
+                                        <option value="Bioprosthetic">Bioprosthetic Valve</option>
+                                        <option value="other">อื่นๆ</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>เบอร์ติดต่อ</label>
+                                    <input type="tel" id="patientPhone" class="form-control" placeholder="เบอร์โทรศัพท์">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Visit Information -->
+                    <div class="form-card">
+                        <h4 class="card-title">
+                            <i class="fas fa-calendar-check"></i> ข้อมูลการ Visit
+                        </h4>
+                        
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label class="required">วันที่ Visit</label>
+                                <input type="date" id="visitDate" class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="required">INR ปัจจุบัน</label>
+                                <input type="number" id="inrValue" class="form-control" placeholder="เช่น 2.5" step="0.01" min="0.5" max="20" required>
+                            </div>
+                            <div class="form-group">
+                                <label>INR ก่อนหน้า</label>
+                                <input type="number" id="previousINR" class="form-control" placeholder="INR ครั้งก่อนหน้า" step="0.01" min="0.5" max="20">
+                            </div>
+                            <div class="form-group">
+                                <label class="required">Target INR</label>
+                                <select id="inrTarget" class="form-control" required>
+                                    <option value="2.0-3.0">2.0 - 3.0 (AF, VTE)</option>
+                                    <option value="2.5-3.5">2.5 - 3.5 (Mechanical MVR)</option>
+                                    <option value="1.5-2.5">1.5 - 2.5 (Bioprosthetic Valve)</option>
+                                    <option value="3.0-4.0">3.0 - 4.0 (High-risk MVR)</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>อาการสำคัญ/ปัญหา</label>
+                            <textarea id="chiefComplaint" class="form-control" rows="2" placeholder="อาการสำคัญที่มาคลินิก"></textarea>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Risk Assessment Tab -->
+                <div id="riskAssessment" class="tab-content" style="display: none;">
+                    <div class="form-card">
+                        <h3 class="card-title">
+                            <i class="fas fa-clipboard-check"></i> ประเมินความเสี่ยงตามแนวทาง
+                        </h3>
+                        
+                        <!-- CHA₂DS₂-VASc Score -->
+                        <div class="score-card" style="margin-bottom: 30px;">
+                            <div class="score-title">
+                                <i class="fas fa-heart"></i> CHA₂DS₂-VASc Score (สำหรับ AF)
+                            </div>
+                            <div class="risk-factors-grid">
+                                <div class="risk-factor-item">
+                                    <input type="checkbox" id="chads_age75" value="2">
+                                    <label for="chads_age75" style="margin: 0;">อายุ ≥ 75 ปี (2 คะแนน)</label>
+                                </div>
+                                <div class="risk-factor-item">
+                                    <input type="checkbox" id="chads_age65" value="1">
+                                    <label for="chads_age65" style="margin: 0;">อายุ 65-74 ปี (1 คะแนน)</label>
+                                </div>
+                                <div class="risk-factor-item">
+                                    <input type="checkbox" id="chads_female" value="1">
+                                    <label for="chads_female" style="margin: 0;">เพศหญิง (1 คะแนน)</label>
+                                </div>
+                                <div class="risk-factor-item">
+                                    <input type="checkbox" id="chads_chf" value="1">
+                                    <label for="chads_chf" style="margin: 0;">Congestive Heart Failure (1 คะแนน)</label>
+                                </div>
+                                <div class="risk-factor-item">
+                                    <input type="checkbox" id="chads_ht" value="1">
+                                    <label for="chads_ht" style="margin: 0;">Hypertension (1 คะแนน)</label>
+                                </div>
+                                <div class="risk-factor-item">
+                                    <input type="checkbox" id="chads_dm" value="1">
+                                    <label for="chads_dm" style="margin: 0;">Diabetes Mellitus (1 คะแนน)</label>
+                                </div>
+                                <div class="risk-factor-item">
+                                    <input type="checkbox" id="chads_stroke" value="2">
+                                    <label for="chads_stroke" style="margin: 0;">Stroke/TIA/Thromboembolism (2 คะแนน)</label>
+                                </div>
+                                <div class="risk-factor-item">
+                                    <input type="checkbox" id="chads_vascular" value="1">
+                                    <label for="chads_vascular" style="margin: 0;">Vascular Disease (1 คะแนน)</label>
+                                </div>
+                            </div>
+                            <div style="text-align: center; margin-top: 20px;">
+                                <button class="btn btn-primary" onclick="app.calculateCHADSVASc()">
+                                    <i class="fas fa-calculator"></i> คำนวณคะแนน
+                                </button>
+                                <div style="margin-top: 20px;">
+                                    <div class="score-value" id="chadsScore">0</div>
+                                    <div class="score-interpretation" id="chadsInterpretation">
+                                        คะแนน 0: ไม่ต้องให้ยาต้านการแข็งตัวของเลือด<br>
+                                        คะแนน 1: พิจารณาให้ยา (ตามความเสี่ยงเลือดออก)<br>
+                                        คะแนน ≥2: แนะนำให้ยา
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- HAS-BLED Score -->
+                        <div class="score-card">
+                            <div class="score-title">
+                                <i class="fas fa-tint"></i> HAS-BLED Score (ความเสี่ยงเลือดออก)
+                            </div>
+                            <div class="risk-factors-grid">
+                                <div class="risk-factor-item">
+                                    <input type="checkbox" id="hasbled_ht" value="1">
+                                    <label for="hasbled_ht" style="margin: 0;">Hypertension (1 คะแนน)</label>
+                                </div>
+                                <div class="risk-factor-item">
+                                    <input type="checkbox" id="hasbled_liver" value="1">
+                                    <label for="hasbled_liver" style="margin: 0;">Renal/Liver Disease (1 คะแนน)</label>
+                                </div>
+                                <div class="risk-factor-item">
+                                    <input type="checkbox" id="hasbled_stroke" value="1">
+                                    <label for="hasbled_stroke" style="margin: 0;">Stroke (1 คะแนน)</label>
+                                </div>
+                                <div class="risk-factor-item">
+                                    <input type="checkbox" id="hasbled_bleeding" value="1">
+                                    <label for="hasbled_bleeding" style="margin: 0;">Bleeding History (1 คะแนน)</label>
+                                </div>
+                                <div class="risk-factor-item">
+                                    <input type="checkbox" id="hasbled_inr" value="1">
+                                    <label for="hasbled_inr" style="margin: 0;">Labile INR (1 คะแนน)</label>
+                                </div>
+                                <div class="risk-factor-item">
+                                    <input type="checkbox" id="hasbled_age" value="1">
+                                    <label for="hasbled_age" style="margin: 0;">Age > 65 ปี (1 คะแนน)</label>
+                                </div>
+                                <div class="risk-factor-item">
+                                    <input type="checkbox" id="hasbled_drugs" value="1">
+                                    <label for="hasbled_drugs" style="margin: 0;">Drugs/Alcohol (1 คะแนน)</label>
+                                </div>
+                            </div>
+                            <div style="text-align: center; margin-top: 20px;">
+                                <button class="btn btn-danger" onclick="app.calculateHASBLED()">
+                                    <i class="fas fa-calculator"></i> คำนวณคะแนน
+                                </button>
+                                <div style="margin-top: 20px;">
+                                    <div class="score-value" id="hasbledScore">0</div>
+                                    <div class="score-interpretation" id="hasbledInterpretation">
+                                        คะแนน 0-2: ความเสี่ยงเลือดออกต่ำ<br>
+                                        คะแนน ≥3: ความเสี่ยงเลือดออกสูง ต้องติดตามใกล้ชิด
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Medication Tab -->
+                <div id="medication" class="tab-content" style="display: none;">
+                    <div class="form-card">
+                        <h3 class="card-title">
+                            <i class="fas fa-capsules"></i> การจ่ายยาและคำแนะนำ
+                        </h3>
+                        
+                        <!-- Current Regimen -->
+                        <div style="margin-bottom: 30px;">
+                            <h4 style="color: #1a237e; margin-bottom: 15px;">
+                                <i class="fas fa-prescription"></i> ยาปัจจุบัน
+                            </h4>
+                            <div class="form-grid-2">
+                                <div class="form-group">
+                                    <label>รูปแบบยาเดิม</label>
+                                    <select id="currentRegimen" class="form-control" onchange="app.calculateTWD('current')">
+                                        <option value="">-- เลือกรูปแบบยา --</option>
+                                        <!-- จะถูกเติมโดย JavaScript -->
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>TWD ปัจจุบัน (มก./สัปดาห์)</label>
+                                    <input type="text" id="currentTWD" class="form-control" readonly style="background: #f8f9fa;">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- INR-based Adjustment -->
+                        <div style="margin-bottom: 30px;">
+                            <h4 style="color: #1a237e; margin-bottom: 15px;">
+                                <i class="fas fa-adjust"></i> ปรับยาตาม INR (ตามแนวทาง ACCP)
+                            </h4>
+                            
+                            <div style="background: #f0f7ff; padding: 20px; border-radius: 8px; border: 2px solid #b6d4fe;">
+                                <div style="display: flex; gap: 20px; align-items: center; margin-bottom: 15px;">
+                                    <div style="font-weight: bold; color: #1a237e;">INR ปัจจุบัน:</div>
+                                    <div style="font-size: 1.5rem; font-weight: bold;" id="displayINR">-</div>
+                                    <div style="font-weight: bold; color: #1a237e;">Target INR:</div>
+                                    <div style="font-size: 1.5rem; font-weight: bold;" id="displayTarget">-</div>
+                                </div>
+                                
+                                <div id="inrRecommendation" style="text-align: center; padding: 15px; background: white; border-radius: 8px;">
+                                    <div style="font-size: 1.1rem; color: #666;">
+                                        กรอก INR และ Target INR เพื่อดูคำแนะนำ
+                                    </div>
+                                </div>
+                                
+                                <div style="text-align: center; margin-top: 20px;">
+                                    <button class="btn btn-success" onclick="app.calculateINRAdjustment()">
+                                        <i class="fas fa-calculator"></i> คำนวณการปรับยา
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- New Regimen -->
+                        <div style="margin-bottom: 30px;">
+                            <h4 style="color: #1a237e; margin-bottom: 15px;">
+                                <i class="fas fa-pills"></i> รูปแบบยาใหม่ที่แนะนำ
+                            </h4>
+                            <div class="form-grid-3">
+                                <div class="form-group">
+                                    <label>รูปแบบยาใหม่</label>
+                                    <select id="newRegimen" class="form-control" onchange="app.calculateTWD('new'); app.generateMedicationSchedule();">
+                                        <option value="">-- เลือกรูปแบบยา --</option>
+                                        <!-- จะถูกเติมโดย JavaScript -->
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>TWD ใหม่ (มก./สัปดาห์)</label>
+                                    <input type="text" id="newTWD" class="form-control" readonly style="background: #f8f9fa;">
+                                </div>
+                                <div class="form-group">
+                                    <label>% การเปลี่ยนแปลง</label>
+                                    <input type="text" id="doseChangePercent" class="form-control" readonly style="background: #f8f9fa;">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Medication Schedule -->
+                        <div id="medicationSchedule" class="medication-display" style="display: none;">
+                            <h5 style="margin: 0 0 15px 0; color: #1a237e;">
+                                <i class="fas fa-calendar-alt"></i> ตารางการกินยาใหม่ (เม็ด/วัน)
+                            </h5>
+                            <div class="medication-grid" id="medicationGrid">
+                                <!-- จะแสดงตารางการกินยา -->
+                            </div>
+                        </div>
+                        
+                        <!-- Next Appointment -->
+                        <div style="margin-top: 30px;">
+                            <h4 style="color: #1a237e; margin-bottom: 15px;">
+                                <i class="fas fa-calendar-plus"></i> วันนัดครั้งต่อไป
+                            </h4>
+                            <div class="form-grid-2">
+                                <div class="form-group">
+                                    <label>วันที่นัด</label>
+                                    <input type="date" id="nextAppointmentDate" class="form-control">
+                                </div>
+                                <div class="form-group">
+                                    <label>เหตุผลการนัด</label>
+                                    <select id="appointmentReason" class="form-control">
+                                        <option value="routine">นัดตรวจตามปกติ</option>
+                                        <option value="high_inr">INR สูง ติดตามใกล้ชิด</option>
+                                        <option value="low_inr">INR ต่ำ ติดตามใกล้ชิด</option>
+                                        <option value="dose_change">เปลี่ยนขนาดยา</option>
+                                        <option value="symptoms">มีอาการผิดปกติ</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Notes -->
+                        <div style="margin-top: 25px;">
+                            <label>หมายเหตุ/คำแนะนำพิเศษ</label>
+                            <textarea id="medicationNotes" class="form-control" rows="3" placeholder="คำแนะนำสำหรับผู้ป่วย..."></textarea>
+                        </div>
+                        
+                        <!-- Action Buttons -->
+                        <div class="btn-group">
+                            <button class="btn btn-primary" onclick="app.saveMedication()">
+                                <i class="fas fa-save"></i> บันทึกการจ่ายยา
+                            </button>
+                            <button class="btn btn-warning" onclick="app.clearMedicationForm()">
+                                <i class="fas fa-redo"></i> ล้างข้อมูล
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Visit History Tab -->
+                <div id="visitHistory" class="tab-content" style="display: none;">
+                    <div class="form-card">
+                        <h3 class="card-title">
+                            <i class="fas fa-history"></i> ประวัติการ Visit
+                        </h3>
+                        <div id="visitHistoryContent">
+                            <div style="text-align: center; padding: 60px; color: #666;">
+                                <i class="fas fa-history" style="font-size: 3rem; margin-bottom: 20px; color: #ccc;"></i><br>
+                                กรุณาเลือกผู้ป่วยเพื่อดูประวัติ
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Tools Tab -->
+                <div id="tools" class="tab-content" style="display: none;">
+                    <div class="form-card">
+                        <h3 class="card-title">
+                            <i class="fas fa-tools"></i> เครื่องมือทางคลินิก
+                        </h3>
+                        
+                        <div class="tool-grid">
+                            <div class="tool-card" onclick="app.drugInteractionChecker()">
+                                <div class="tool-icon">
+                                    <i class="fas fa-pills"></i>
+                                </div>
+                                <h4>ตรวจสอบปฏิกิริยาระหว่างยา</h4>
+                                <p style="color: #666; margin-top: 10px;">ตรวจสอบยากลุ่มอื่นที่อาจมีผลต่อ INR</p>
+                            </div>
+                            
+                            <div class="tool-card" onclick="app.foodInteractionGuide()">
+                                <div class="tool-icon">
+                                    <i class="fas fa-utensils"></i>
+                                </div>
+                                <h4>อาหารที่มีวิตามิน K</h4>
+                                <p style="color: #666; margin-top: 10px;">คำแนะนำการบริโภคอาหารที่มีวิตามิน K สูง</p>
+                            </div>
+                            
+                            <div class="tool-card" onclick="window.open('researchAdmin.html', '_blank')">
+                                <div class="tool-icon">
+                                <i class="fas fa-graduation-cap"></i>
+                               </div>
+                                  <h4>Research Data Hub</h4>
+                                  <p style="color: #666; margin-top: 10px;">ศูนย์ข้อมูลงานวิจัยก่อน-หลังใช้ DSS</p>
+                             </div>
+
+                            <div class="tool-card" onclick="app.inrManagementProtocol()">
+                                <div class="tool-icon">
+                                    <i class="fas fa-file-medical"></i>
+                                </div>
+                                <h4>แนวทางจัดการ INR สูง/ต่ำ</h4>
+                                <p style="color: #666; margin-top: 10px;">ตามแนวทาง AHA/ACC สำหรับ INR วิกฤติ</p>
+                            </div>
+                            
+                            <div class="tool-card" onclick="app.ttrCalculator()">
+                                <div class="tool-icon">
+                                    <i class="fas fa-chart-line"></i>
+                                </div>
+                                <h4>คำนวณ TTR</h4>
+                                <p style="color: #666; margin-top: 10px;">Time in Therapeutic Range สำหรับติดตามคุณภาพ</p>
+                            </div>
+                            
+                            <div class="tool-card" onclick="app.emergencyManagement()">
+                                <div class="tool-icon">
+                                    <i class="fas fa-ambulance"></i>
+                                </div>
+                                <h4>จัดการกรณีฉุกเฉิน</h4>
+                                <p style="color: #666; margin-top: 10px;">Vitamin K, PCC, FFP ในกรณีเลือดออก/INR สูง</p>
+                            </div>
+                            
+                            <div class="tool-card" onclick="app.generateClinicReport()">
+                                <div class="tool-icon">
+                                    <i class="fas fa-file-pdf"></i>
+                                </div>
+                                <h4>สร้างรายงานคลินิก</h4>
+                                <p style="color: #666; margin-top: 10px;">รายงานสรุปผลการดำเนินงานคลินิก</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Advanced Tools -->
+                        <div style="margin-top: 40px;">
+                            <h4 style="color: #1a237e; margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+                                <i class="fas fa-cogs"></i> เครื่องมือขั้นสูง
+                            </h4>
+                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
+                                <button class="btn btn-primary" onclick="app.bulkDataImport()">
+                                    <i class="fas fa-file-import"></i> นำเข้าข้อมูลกลุ่ม
+                                </button>
+                                <button class="btn btn-warning" onclick="app.exportToExcel()">
+                                    <i class="fas fa-file-excel"></i> Export to Excel
+                                </button>
+                                <button class="btn btn-success" onclick="app.dataAnalysis()">
+                                    <i class="fas fa-chart-bar"></i> วิเคราะห์ข้อมูล
+                                </button>
+                                <button class="btn btn-danger" onclick="app.clearAllData()">
+                                    <i class="fas fa-trash-alt"></i> ล้างข้อมูลทั้งหมด
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Action Button -->
+    <div class="fab" onclick="app.quickPrint()" title="พิมพ์รวดเร็ว" style="display: none;">
+        <i class="fas fa-print"></i>
+    </div>
+
+    <!-- Import scripts -->
+    <script src="data.js"></script>
+    <script src="login.js"></script>
+    <script src="app.js"></script>
+    <script src="researchSchema.js"></script>
+    <script src="researchImport.js"></script>
+    <script>
+        // เริ่มต้นระบบเมื่อหน้าโหลดเสร็จ
+        document.addEventListener('DOMContentLoaded', function() {
+            // ซ่อน loading screen หลังจาก 1 วินาที
+            setTimeout(() => {
+                document.getElementById('loading').style.display = 'none';
+            }, 1000);
+            
+            // ตรวจสอบ session ที่บันทึกไว้
+            loginSystem.checkSavedSession();
+        });
+    </script>
+</body>
+</html>
